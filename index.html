@@ -1,0 +1,2122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FilamentAI Firefighter Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    /* 1. Global Height Setup for Full Screen - ENSURES NO MAIN SCROLLBAR */
+    html { height: 100%; }
+    body { 
+      padding: 0; /* Remove body padding for full screen layout */
+      background:#f8f9fa; 
+      height: 100%; /* Important for HTML/Body */
+      display: flex;
+      flex-direction: column;
+      overflow: hidden; /* Prevent main body scrollbar */
+      font-family: 'Inter', sans-serif; /* Modern, clean font preference */
+      font-size: 14px; /* DECREASED BASE FONT SIZE by approx 2px (Bootstrap default is usually 16px) */
+    }
+    .container-wrapper {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 16px; /* Padding applied to wrapper instead of body */
+    }
+    
+    /* --- LOGIN VIEW STYLING --- */
+    #login-view {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: #f8f9fa;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 2000; /* Ensure it covers everything */
+    }
+    .login-card {
+        width: 100%;
+        max-width: 360px;
+        padding: 30px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        text-align: center;
+    }
+    .login-logo {
+        margin-bottom: 20px;
+        padding: 10px;
+    }
+    .login-logo img {
+        height: 40px;
+        width: auto;
+    }
+    .login-input {
+        background-color: #ffffed !important; /* Light Yellow background for inputs */
+        border: 1px solid #e0e0e0;
+    }
+    /* --- END LOGIN VIEW STYLING --- */
+
+
+    .container-fluid {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tab-content {
+      flex-grow: 1;
+      /* Reduced padding from 1rem to 0.75rem for a cleaner look */
+      padding: 0.75rem; 
+      overflow: hidden; /* Prevent scrollbar on tab content wrapper */
+      display: flex;
+      flex-direction: column;
+      border-radius: 0 0 8px 8px; /* Rounded corners for content area */
+    }
+    /* FIX: Reduce padding in non-main tabs (Settings/Help) to minimize top space */
+    #settings, #help {
+        padding: 0.75rem !important; /* Match tab-content padding */
+    }
+
+    #main {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      overflow: hidden; /* Prevent scrollbar on main pane */
+    }
+    /* Main Layout Container */
+    .resizable-layout {
+      display: flex;
+      flex-direction: row;
+      flex-grow: 1;
+      height: 100%;
+    }
+
+    /* Column Styles for Resizing */
+    .resize-column {
+      display: flex;
+      flex-direction: column;
+      flex-basis: 33.33%; /* Starting width for 3 columns */
+      flex-grow: 1;
+      padding: 0 8px; /* Padding for visual separation */
+      box-sizing: border-box;
+      min-width: 250px; /* Minimum width to prevent collapse */
+      
+      /* Only scroll internally if content in column 1 or 2 exceeds screen height */
+      overflow-y: auto; 
+      overflow-x: hidden;
+    }
+    .resize-column:first-child { padding-left: 0; }
+    .resize-column:last-child { padding-right: 0; }
+    
+    /* Ensure cards within columns don't force overflow */
+    .resize-column .card {
+        flex-shrink: 0;
+    }
+    .resize-column .card:last-child {
+        margin-bottom: 1rem;
+    }
+    /* Remove bottom margin on last card in last column */
+    .resize-column:last-child .card:last-child {
+        margin-bottom: 0; 
+    }
+
+
+    /* Drag Handle (Gutter) - Updated look */
+    .gutter {
+      width: 8px; /* Slightly narrower */
+      cursor: col-resize;
+      background-color: #d1d5db; /* Light gray for separation */
+      border-radius: 4px;
+      margin: 0 -4px; /* Overlap with column padding */
+      flex-shrink: 0;
+      z-index: 10;
+      transition: background-color 0.2s;
+    }
+    .gutter:hover {
+        background-color: #6366f1; /* Highlight on hover (Indigo) */
+    }
+
+    /* Card Content */
+    .card {
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(16,24,40,0.06); /* Slightly stronger shadow */
+      margin-bottom: 1rem;
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+    }
+    .card-header {
+        border-bottom: 1px solid #f3f4f6;
+        font-weight: 600;
+        background-color: #ffffff; /* Explicitly set header background */
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+    }
+    .card-body {
+        flex-grow: 1;
+        overflow: visible; 
+        display: flex;
+        flex-direction: column;
+        padding: 1rem;
+    }
+    .card-body > .card { 
+      margin-bottom: 0;
+      box-shadow: none; /* Inner cards don't need shadows */
+      border: 1px solid #e5e7eb;
+    }
+    
+    /* === KEY VERTICAL GROWTH FIXES === */
+    /* Map and Stations Table must grow to fill remaining space */
+    #col2 .card:first-child, #col3 .card:first-child {
+        flex-grow: 1; /* Stations Table and Map take all remaining vertical space */
+    }
+
+    /* Specific element sizes */
+    /* OLD MAP DIV RESTORED */
+    #map-container { 
+      width:100%; 
+      height:100%; 
+      min-height: 200px; 
+      border-radius:6px; 
+      overflow: hidden;
+    }
+    #map { 
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+
+
+    .transcript-editor {
+      background: #f9fafb; /* Lighter background for text area */
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 12px;
+      min-height: 100px; 
+      max-height: 250px; 
+      overflow-y: auto; /* Ensure scrollbar is present when content exceeds max-height */
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
+      font-size: 14px;
+      white-space: pre-wrap;
+      outline: none;
+      flex-grow: 1;
+    }
+    /* CSS for translated text line */
+    .translation-line {
+        display: block;
+        margin-left: 1.5rem; /* Indent translation slightly */
+        font-style: italic;
+        color: #6b7280; /* Gray text for translation */
+        font-size: 0.9em; /* Slightly smaller font for translation */
+    }
+    .transcript-container {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    /* Ensure the Stations Table container fills available space to handle scroll */
+    .table-container {
+        flex-grow: 1;
+        overflow-y: auto; /* Enable vertical scrolling */
+        overflow-x: hidden;
+    }
+    
+    /* === STICKY TABLE HEADER FIX (ADVANCED UI) === */
+    #stationsTable thead th {
+        position: sticky;
+        top: 0; /* Stick to the top of the scrolling container */
+        z-index: 2; /* Ensure it floats above the table body */
+        background-color: #f8f9fa; /* Ensure header background is solid */
+        box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1); /* Subtle shadow when scrolling */
+    }
+    
+    #stationsTable {
+        min-height: 200px;
+    }
+    
+    /* Debug Console (Fixed basis to take up minimal space) */
+    .debug-card {
+        flex-basis: 200px; 
+        min-height: 200px;
+        flex-grow: 0 !important;
+        margin-top: 1rem;
+    }
+    #debugConsole {
+      background: #1f2937; /* Darker console background */
+      color: #38bdf8; /* Lighter blue for standard log */
+      border-radius: 8px;
+      padding: 8px;
+      height: 100%;
+      max-height: 150px; 
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .debug-log { color: #d1d5db; } /* Light gray text for general logs */
+    .debug-error { color: #f87171; font-weight: bold; } /* Red for errors */
+    
+    /* Loading overlay and Progress Bar */
+    .loading-overlay {
+      position: fixed; left:0; right:0; top:0; bottom:0; display:flex; align-items:center; justify-content:center;
+      background: rgba(255,255,255,0.85); z-index: 1050; display:none;
+      flex-direction: column;
+    }
+    .loading-bar {
+        width: 300px;
+        height: 8px;
+        margin-top: 10px;
+        border-radius: 999px;
+    }
+    .loading-bar .progress-bar {
+        background-color: #4f46e5; /* Indigo loading bar */
+        width: 100%; 
+        animation: loading-pulse 1.5s infinite ease-in-out;
+    }
+    @keyframes loading-pulse {
+        0% { opacity: 0.5; transform: scaleX(0.1); }
+        50% { opacity: 1.0; transform: scaleX(1); }
+        100% { opacity: 0.5; transform: scaleX(0.1); }
+    }
+
+
+    .status-pill {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .transcript-editor:focus { box-shadow: 0 0 0 3px rgba(99,102,241,0.25); border-color: #6366f1; }
+    .btn-recording { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.25); animation: pulse-red 1s infinite; }
+    
+    @keyframes pulse-red {
+        0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+        70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    
+    /* Title/Logo styling */
+    .app-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 0.5rem;
+      padding-top: 16px; /* Added to keep app header padding when main app is visible */
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    /* Adjusted image height to match previous version's general size */
+    .app-header img {
+      height: 32px; 
+      width: auto;
+    }
+    /* Adjusted text size to match previous version's general size (fs-4 is large, use fs-5 or just inherit) */
+    .app-header span {
+        font-size: 1.25rem !important;
+    }
+    .nav-tabs {
+        border-bottom: 2px solid #e5e7eb;
+        margin-left: 16px;
+        margin-right: 16px;
+    }
+    .nav-tabs .nav-link {
+        border: none;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        transition: all 0.2s;
+        font-weight: 500;
+    }
+    .nav-tabs .nav-link.active {
+        background-color: #fff;
+        border-bottom: 3px solid #6366f1; /* Indigo underline for active tab */
+        color: #1f2937;
+    }
+
+    /* Responsive adjustments for mobile/small screens (stack columns) */
+    @media (max-width: 992px) {
+        .resizable-layout {
+            flex-direction: column;
+            min-height: auto;
+        }
+        .resize-column {
+            flex-basis: 100% !important;
+            min-width: 100%;
+            width: 100%;
+            padding: 0;
+            margin-bottom: 1rem;
+            overflow-y: visible; /* Allow content to flow on mobile */
+        }
+        .gutter {
+            display: none;
+        }
+    }
+  </style>
+</head>
+<body>
+
+<!-- FULL SCREEN LOGIN VIEW -->
+<div id="login-view">
+    <div class="login-card">
+        <div class="login-logo">
+            <!-- Used logo from the user's provided screenshot -->
+            <img src="https://i.imgur.com/v8tTqMv.png" onerror="this.onerror=null;this.src='https://www.filamentai.in/logo.png';" alt="Company Logo" class="mb-3">
+        </div>
+        <div class="mb-3">
+            <input type="text" id="loginUsernameInput" class="form-control login-input" placeholder="Username" autocomplete="off">
+        </div>
+        <div class="mb-3">
+            <input type="password" id="loginPasswordInput" class="form-control login-input" placeholder="Password" autocomplete="off">
+        </div>
+        <button type="button" id="loginBtnFull" class="btn btn-primary w-100 mb-2">Login</button>
+        <a href="#" class="text-muted small">Forgot Password?</a>
+        <div id="loginMessage" class="text-danger small mt-2"></div>
+    </div>
+</div>
+<!-- END FULL SCREEN LOGIN VIEW -->
+
+
+<div class="container-wrapper" id="main-app-container" style="display: none;">
+  <!-- Main Application Content Header (Moved outside container-fluid to span full width) -->
+  <div class="app-header">
+    <img src="https://www.filamentai.in/logo.png" alt="FilamentAI Icon">
+    <img src="https://www.filamentai.in/textlogo2.svg" alt="FilamentAI Text Logo">
+  </div>
+
+  <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" id="main-tab" data-bs-toggle="tab" data-bs-target="#main" type="button">Main App</button></li>
+    <li class="nav-item"><button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button">Settings</button></li>
+    <li class="nav-item"><button class="nav-link" id="help-tab" data-bs-toggle="tab" data-bs-target="#help" type="button">Help</button></li>
+  </ul>
+
+  <!-- The .container-fluid holds the main content below the header/tabs -->
+  <div class="container-fluid flex-grow-1 p-0"> 
+    <div class="tab-content border p-2 bg-white" style="flex-grow: 1; border-top: none; margin-left: 16px; margin-right: 16px;"> 
+      <div class="tab-pane fade show active" id="main">
+        <div id="resizable-layout" class="resizable-layout">
+          
+          <!-- Column 1: Transcription & Details -->
+          <div id="col1" class="resize-column">
+            
+            <!-- INCIDENT TRANSCRIPTION (Combined Card) -->
+            <div class="card flex-grow-0">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <div>Incident Transcription</div>
+                <span id="sonioxStatus" class="status-pill bg-light text-muted">Idle</span>
+              </div>
+              <div class="card-body">
+                
+                <!-- REFACTORED TOOLBAR LAYOUT -->
+                <div class="btn-toolbar justify-content-between align-items-center mb-2" role="toolbar">
+                  <div class="d-flex align-items-center">
+                      <div class="btn-group me-2" role="group">
+                          <button id="micToggleBtn" type="button" class="btn btn-success btn-sm">
+                              🎤 Start Mic
+                          </button>
+                          <button id="uploadBtn" type="button" class="btn btn-info text-white btn-sm">
+                              📂 Upload MP3
+                          </button>
+                      </div>
+                      <button id="clearBtn" type="button" class="btn btn-warning btn-sm me-3">
+                          🧹 Clear
+                      </button>
+                  </div>
+
+                  <!-- TRANSLATION SELECTOR MOVED TO THE RIGHT -->
+                  <div class="d-flex align-items-center">
+                      <label class="form-label small-muted mb-0 me-2">Translation</label>
+                      <select id="translationSelect" class="form-select form-select-sm" style="width: 140px;">
+                        <option value="none" selected>None</option>
+                        <!-- UPDATED TRANSLATION OPTIONS -->
+                        <option value="hi">Hindi</option>
+                        <option value="en">English</option>
+                        <option value="mr">Marathi</option>
+                        <option value="gu">Gujarati</option>
+                        <option value="es">Spanish</option>
+                      </select>
+                  </div>
+                  <input type="file" id="audioFile" accept=".mp3,audio/mpeg,audio/*" class="d-none" />
+                </div>
+                <!-- END REFACTORED TOOLBAR LAYOUT -->
+
+                <div class="mb-2 transcript-container">
+                  <label class="form-label small-muted">Transcript (editable)</label>
+                  <div id="transcript" class="transcript-editor" contenteditable="true" role="textbox" aria-label="Transcript console"></div>
+                  <div class="mt-1 small-muted">Edit transcript directly — the intelligence engine will use the edited text.</div>
+                </div>
+                
+                <!-- Incident Details Card -->
+                <div class="card mt-3 flex-grow-0">
+                  <div class="card-header">Incident Details</div>
+                  <div class="card-body">
+                    <div class="mb-2 d-flex gap-2 align-items-center">
+                      <button id="extractBtn" class="btn btn-primary btn-sm flex-grow-1">Extract Info (AI)</button>
+                      <!-- NEW AUTO-APPROVE TOGGLE -->
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="autoApproveToggle" checked>
+                        <label class="form-check-label small-muted" for="autoApproveToggle">Auto-Approve</label>
+                      </div>
+                    </div>
+                    <div class="mb-2"><label class="form-label">Location</label><input id="locationInput" class="form-control form-control-sm" placeholder="Full address or N/A"/></div>
+                    <div class="mb-2"><label class="form-label">Building</label><input id="buildingInput" class="form-control form-control-sm" placeholder="Building name"/></div>
+                    <div class="mb-2"><label class="form-label">Roadblock</label><input id="roadblockInput" class="form-control form-control-sm" placeholder="Roadblock or route"/></div>
+                    <div class="mb-2 row">
+                      <div class="col"><label class="form-label">Zipcode</label><input id="zipcodeInput" class="form-control form-control-sm" placeholder="Zipcode"/></div>
+                      <div class="col"><label class="form-label">Status</label><input id="statusInput" class="form-control form-control-sm" value="Active"/></div>
+                    </div>
+                    <div class="mb-2"><label class="form-label">Dangers</label><input id="dangersInput" class="form-control form-control-sm" placeholder="Comma-separated"/></div>
+                    <div class="d-flex gap-2">
+                      <!-- Note: Approve button remains for manual approval if needed -->
+                      <button id="approveBtn" class="btn btn-success btn-sm">Approve & Show Route</button> 
+                      <button id="editBtn" class="btn btn-outline-secondary btn-sm">Edit</button>
+                      <span id="statusBar" class="ms-auto small-muted align-self-center">Ready</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- Gutter 1 -->
+          <div id="gutter1" class="gutter"></div>
+
+          <!-- Column 2: Stations -->
+          <div id="col2" class="resize-column">
+            <div class="card flex-grow-1">
+              <div class="card-header d-flex align-items-center">
+                <div>Fire Stations</div>
+                <div class="ms-auto d-flex align-items-center">
+                  <label class="me-2 small-muted mb-0">Sort</label>
+                  <select id="sortSelect" class="form-select form-select-sm me-2" style="width:150px">
+                    <option value="distance">Sort by Distance</option>
+                    <option value="time">Sort by Time (Calculated)</option>
+                  </select>
+                  <button id="refreshStationsBtn" class="btn btn-light btn-sm">Refresh</button>
+                </div>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-container">
+                  <table id="stationsTable" class="table table-sm table-hover mb-0">
+                    <thead class="table-light"><tr><th>ID</th><th>Name</th><th>Distance (km)</th><th>Travel Time</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Gutter 2 -->
+          <div id="gutter2" class="gutter"></div>
+
+          <!-- Column 3: Map & Controls -->
+          <div id="col3" class="resize-column">
+            <div class="card mb-3 flex-grow-1">
+              <div class="card-header">Incident Map & Route</div>
+              <div class="card-body p-2 flex-grow-1">
+                <!-- RESTORED MAP DIV -->
+                <div id="map-container">
+                  <div id="map"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Controls Card (MOVED HERE) -->
+            <div class="card flex-grow-0">
+              <div class="card-header">Route & Map Controls</div>
+              <div class="card-body">
+                <div class="mb-2">
+                  <label class="form-label small-muted">Map Type</label>
+                  <!-- RESTORED MAP TYPE SELECT -->
+                  <select id="mapTypeSelect" class="form-select form-select-sm">
+                      <option value="ROADMAP">Default</option>
+                      <option value="SATELLITE">Satellite</option>
+                      <option value="HYBRID">Hybrid</option>
+                  </select>
+                </div>
+                <div class="mb-2"><label class="form-label small-muted">Mode</label><select id="modeSelect" class="form-select form-select-sm"><option>Driving</option><option>Walking</option><option>Bicycling</option><option>Transit</option></select></div>
+                <div class="d-flex gap-2 mt-3">
+                  <button id="drawRouteBtn" class="btn btn-success btn-sm">Draw Route</button>
+                  <button id="clearRouteBtn" class="btn btn-danger btn-sm">Clear Route</button>
+                </div>
+                <!-- RESTORED LIVE TRAFFIC STATUS -->
+                <div class="mt-2 small-muted"><span id="trafficStatus">Traffic: Enabled</span> <span id="trafficUpdated" class="ms-2"></span></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      
+      <!-- SETTINGS (Padded slightly less due to tab-content p-2) -->
+      <div class="tab-pane fade" id="settings">
+        <div class="row">
+          <div class="col-lg-8">
+            <div class="card mb-3"><div class="card-header">Application Settings</div><div class="card-body">
+              <div class="mb-2"><label class="form-label">Google Maps API Key</label><input id="googleApiKey" class="form-control" placeholder="Encrypted Key"/></div>
+              <div class="mb-2"><label class="form-label">AI Engine API Key</label><input id="geminiApiKey" class="form-control" placeholder="Encrypted Key"/></div>
+              <div class="mb-2"><label class="form-label">Transcription API Key</label><input id="sonioxApiKey" class="form-control" placeholder="Encrypted Key"/></div>
+              <div class="mb-2"><label class="form-label">AI Model Name</label><input id="modelName" class="form-control" value="gemini-2.5-flash"/></div>
+              <div class="mb-2"><label class="form-label">KML URL (stations)</label><input id="kmlUrl" class="form-control" value="https://data.opencity.in/dataset/e75ff822-db9b-4b24-8fb5-d85ab776d8559/resource/02b7168c-a860-46f7-9fa2-98f4c2bc9320/download/mumbai-fire-stations.kml"/></div>
+              <div class="mb-2 row"><div class="col"><label class="form-label">Default Latitude</label><input id="defaultLat" class="form-control" value="19.0760"/></div><div class="col"><label class="form-label">Default Longitude</label><input id="defaultLon" class="form-control" value="72.8777"/></div></div>
+              <div class="mb-2 row"><div class="col"><label class="form-label">Default Zoom</label><input id="defaultZoom" class="form-control" value="12"/></div><div class="col"><label class="form-label">Travel Modes (JSON)</label><input id="travelModes" class="form-control" value='{"Driving":"driving","Walking":"walking","Bicycling":"bicycling","Transit":"transit"}'/></div></div>
+              <div class="mt-3"><button id="saveSettingsBtn" class="btn btn-success btn-sm">Save</button> <button id="loadSettingsBtn" class="btn btn-secondary btn-sm">Load</button> <span id="settingsMsg" class="ms-3 small-muted"></span></div>
+            </div></div>
+          </div>
+
+          <div class="col-lg-4">
+            <!-- Debug Console (MOVED HERE) -->
+            <div class="card mb-3">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <div>Debug Console</div>
+                <button id="clearDebugBtn" class="btn btn-outline-secondary btn-sm">Clear Log</button>
+              </div>
+              <div class="card-body">
+                <div id="debugConsole"></div>
+              </div>
+            </div>
+
+            <div class="card"><div class="card-header">Quick actions</div><div class="card-body">
+              <button id="downloadStationsBtn" class="btn btn-outline-primary btn-sm mb-2">Download Stations JSON</button>
+              <div class="small-muted">Configuration files are now encrypted in local storage.</div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Settings Modal for API Key (Used for new key entry if old key is invalid) -->
+      <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="settingsModalLabel">Key Required</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <p>Please enter your **Transcription API Key** to proceed.</p>
+              <div class="mb-3">
+                <label for="sonioxApiKeyModal" class="form-label">Transcription API Key</label>
+                <input type="text" id="sonioxApiKeyModal" class="form-control" placeholder="API KEY">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" id="saveSonioxKeyModalBtn" class="btn btn-primary">💾 Save Key & Continue</button>
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- HELP (Padded slightly less due to tab-content p-2) -->
+      <div class="tab-pane fade p-3" id="help">
+        <h5>Help & Notes</h5>
+        <ul>
+          <li>API keys are encrypted in local storage. They can only be viewed/edited by unlocking the **Settings** tab.</li>
+          <li>Transcript is editable — make corrections and then click <b>Extract</b> to use corrected text.</li>
+          <li>To get **Travel Time**, enter and approve the incident **Location**, then select the desired **Mode** and click **Approve & Show Route** again.</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</div>
+<!-- END MAIN APP CONTAINER -->
+
+<!-- Progress Bar Overlay (Updated) -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="text-center">
+        <div class="spinner-border text-primary" role="status"></div>
+        <div id="loadingMessage" class="mt-2">Processing...</div>
+        <div class="progress loading-bar">
+            <div class="progress-bar" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Soniox & App script -->
+<script type="module">
+  import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+  // --- CRYPTO CONFIG ---
+  const CRYPTO_KEY = "filament-v1-key"; 
+  
+  // LOGIN/SETTINGS CREDENTIALS (NO ENCRYPTION APPLIED - PLAIN TEXT AS REQUESTED)
+  const LOGIN_USERNAME = "filamentai";
+  const LOGIN_PASSWORD = "filamentai";
+  const SETTINGS_PASSWORD = "filamentai@2024#";
+  
+  // ---------------------
+  
+  // --- STATE ---
+  const state = {
+    GOOGLE_API_KEY: '',
+    GEMINI_API_KEY: '',
+    SONIOX_API_KEY: '',
+    MODEL_NAME: 'gemini-2.5-flash',
+    KML_URL: '',
+    DEFAULT_LOCATION: {lat:19.0760, lng:72.8777},
+    DEFAULT_ZOOM: 12,
+    TRAVEL_MODES: {"Driving":"driving","Walking":"walking","Bicycling":"bicycling","Transit":"transit"},
+    stations: [], 
+    // RESTORED MAP STATE
+    map: null, 
+    stationMarkers: [], 
+    incidentMarker: null,
+    directionsService: null,
+    directionsRenderer: null,
+    trafficLayer: null, 
+    // Array to hold the dynamic traffic polylines
+    trafficPolylines: [],
+    
+    micActive: false, mp3Active: false, wsMic: null, wsMp3: null, finalTokens: [],  
+    audioContext: null, mediaStream: null, processor: null,
+    currentTranscript: '', nearestCoord: null, userCoord: null, 
+    
+    isCalculatingTravelTime: false, 
+    isResizing: false, resizingGutter: null, resizingCol1: null, resizingCol2: null,
+    initialX: 0, initialWidth1: 0, initialWidth2: 0,
+    isLoggedIn: false, 
+    // Auto-Approve state
+    isAutoApproveEnabled: true,
+    // Variable for Geocoded Address String for UI/Debugging
+    incidentAddress: '', 
+    nearestStationAddress: '',
+  };
+
+  // --- MAP ICONS (Defined globally, but depend on google.maps.Size/Point)
+  let FIRE_STATION_ICON = null;
+  let INCIDENT_ICON = null;
+
+  const $ = id => document.getElementById(id);
+  
+  // --- CRYPTO FUNCTIONS (for API Key Obfuscation) ---
+  
+  function simpleCrypt(text, key) {
+      let output = '';
+      for (let i = 0; i < text.length; i++) {
+          let charCode = text.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+          output += String.fromCharCode(charCode);
+      }
+      return btoa(output);
+  }
+
+  function simpleDecrypt(encryptedText, key) {
+      try {
+          const decoded = atob(encryptedText);
+          let output = '';
+          for (let i = 0; i < decoded.length; i++) {
+              let charCode = decoded.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+              output += String.fromCharCode(charCode);
+          }
+          return output;
+      } catch (e) {
+          logDebug("Decryption failed.", true);
+          return null;
+      }
+  }
+
+  // --- DEBUGGING & STATUS ---
+  function logDebug(msg, isError = false) {
+    const consoleDiv = $('debugConsole');
+    if (!consoleDiv) return;
+
+    const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+    const line = document.createElement('div');
+    line.className = isError ? 'debug-error' : 'debug-log';
+    line.textContent = `[${timestamp}] ${msg}`;
+    consoleDiv.appendChild(line);
+    
+    consoleDiv.scrollTop = consoleDiv.scrollHeight;
+    
+    if (isError) console.error(msg);
+    else console.log(msg);
+  }
+
+  function showLoading(message = "Processing..."){ 
+      $('loadingMessage').innerText = message;
+      $('loadingOverlay').style.display = 'flex'; 
+  }
+  function hideLoading(){ 
+      $('loadingOverlay').style.display = 'none'; 
+  }
+  function setStatus(msg){ $('statusBar').innerText = msg; logDebug(`STATUS: ${msg}`); }
+  function setSonioxStatus(text, cls = 'bg-light text-muted') {
+    const statusEl = $('sonioxStatus');
+    statusEl.className = 'status-pill ' + cls;
+    statusEl.textContent = text;
+  }
+  
+  // --- SETTINGS LOAD/SAVE ---
+  
+  function loadSettingsFromLocal(){
+    const s = localStorage.getItem('mumbai_fire_settings');
+    const autoApproveState = localStorage.getItem('autoApproveState');
+
+    if (autoApproveState !== null) {
+      state.isAutoApproveEnabled = autoApproveState === 'true';
+      $('autoApproveToggle').checked = state.isAutoApproveEnabled;
+    }
+
+    if(s){
+      try {
+        const encryptedCfg = JSON.parse(s);
+        
+        state.GOOGLE_API_KEY = simpleDecrypt(encryptedCfg.GOOGLE_API_KEY_ENC, CRYPTO_KEY) || '';
+        state.GEMINI_API_KEY = simpleDecrypt(encryptedCfg.GEMINI_API_KEY_ENC, CRYPTO_KEY) || '';
+        state.SONIOX_API_KEY = simpleDecrypt(encryptedCfg.SONIOX_API_KEY_ENC, CRYPTO_KEY) || '';
+        
+        state.MODEL_NAME = encryptedCfg.MODEL_NAME || state.MODEL_NAME;
+        state.KML_URL = encryptedCfg.KML_URL || '';
+        state.DEFAULT_LOCATION.lat = parseFloat(encryptedCfg.DEFAULT_LAT || state.DEFAULT_LOCATION.lat);
+        state.DEFAULT_LOCATION.lng = parseFloat(encryptedCfg.DEFAULT_LON || state.DEFAULT_LOCATION.lng);
+        state.DEFAULT_ZOOM = parseInt(encryptedCfg.DEFAULT_ZOOM || state.DEFAULT_ZOOM);
+        try { state.TRAVEL_MODES = JSON.parse(encryptedCfg.TRAVEL_MODES || JSON.stringify(state.TRAVEL_MODES)); } catch(e) { logDebug("Invalid Travel Modes JSON in storage.", true); }
+
+        $('googleApiKey').value = state.GOOGLE_API_KEY;
+        $('geminiApiKey').value = state.GEMINI_API_KEY;
+        $('sonioxApiKey').value = state.SONIOX_API_KEY;
+        if ($('sonioxApiKeyModal')) $('sonioxApiKeyModal').value = state.SONIOX_API_KEY;
+        $('modelName').value = state.MODEL_NAME;
+        $('kmlUrl').value = state.KML_URL;
+        $('defaultLat').value = state.DEFAULT_LOCATION.lat;
+        $('defaultLon').value = state.DEFAULT_LOCATION.lng;
+        $('defaultZoom').value = state.DEFAULT_ZOOM;
+        $('travelModes').value = JSON.stringify(state.TRAVEL_MODES);
+        
+        logDebug("Settings loaded and decrypted from local storage.");
+
+      } catch(e) {
+          logDebug(`Error decoding settings: ${e.message}. Clearing stored data.`, true);
+          localStorage.removeItem('mumbai_fire_settings');
+      }
+    }
+
+    restoreLayoutState();
+  }
+
+  function saveSettingsToLocal(key, value){
+    // Update Auto-Approve state regardless of keys
+    state.isAutoApproveEnabled = $('autoApproveToggle').checked;
+    localStorage.setItem('autoApproveState', state.isAutoApproveEnabled);
+
+    // If saving specific key (e.g. from modal)
+    if(key && value !== undefined) {
+        if(key === 'SONIOX_API_KEY') state.SONIOX_API_KEY = value;
+        $('sonioxApiKey').value = state.SONIOX_API_KEY;
+        if ($('sonioxApiKeyModal')) $('sonioxApiKeyModal').value = state.SONIOX_API_KEY;
+    } else {
+        // Full save from settings tab
+        state.GOOGLE_API_KEY = $('googleApiKey').value.trim();
+        state.GEMINI_API_KEY = $('geminiApiKey').value.trim();
+        state.SONIOX_API_KEY = $('sonioxApiKey').value.trim();
+        state.MODEL_NAME = $('modelName').value.trim() || state.MODEL_NAME;
+        state.KML_URL = $('kmlUrl').value.trim();
+        state.DEFAULT_LOCATION.lat = parseFloat($('defaultLat').value) || state.DEFAULT_LOCATION.lat;
+        state.DEFAULT_LOCATION.lng = parseFloat($('defaultLon').value) || state.DEFAULT_LOCATION.lng;
+        state.DEFAULT_ZOOM = parseInt($('defaultZoom').value) || state.DEFAULT_ZOOM;
+        try { state.TRAVEL_MODES = JSON.parse($('travelModes').value); } catch(e){ logDebug("Invalid Travel Modes JSON", true); return; }
+    }
+    
+    const cfg = {
+      GOOGLE_API_KEY_ENC: simpleCrypt(state.GOOGLE_API_KEY, CRYPTO_KEY),
+      GEMINI_API_KEY_ENC: simpleCrypt(state.GEMINI_API_KEY, CRYPTO_KEY),
+      SONIOX_API_KEY_ENC: simpleCrypt(state.SONIOX_API_KEY, CRYPTO_KEY),
+      
+      MODEL_NAME: state.MODEL_NAME,
+      KML_URL: state.KML_URL,
+      DEFAULT_LAT: state.DEFAULT_LOCATION.lat,
+      DEFAULT_LON: state.DEFAULT_LOCATION.lng,
+      DEFAULT_ZOOM: state.DEFAULT_ZOOM,
+      TRAVEL_MODES: JSON.stringify(state.TRAVEL_MODES) // Ensure it's a string here
+    };
+    
+    localStorage.setItem('mumbai_fire_settings', JSON.stringify(cfg));
+    $('settingsMsg').innerText = "Settings saved and encrypted to local storage.";
+    setTimeout(()=> $('settingsMsg').innerText = '', 2500);
+    // Reload map/stations only if logged in and Google Maps script is available
+    if (state.isLoggedIn && window.google) {
+        initMap(); 
+    }
+    // If the map hasn't loaded yet, force the script to load with the new key
+    if(state.isLoggedIn && !window.google) {
+        loadGoogleMapsScript();
+    }
+  }
+
+  function getSonioxApiKey() {
+      const key = state.SONIOX_API_KEY || $('sonioxApiKey').value.trim();
+      if (!key) {
+        const modal = new bootstrap.Modal($('settingsModal'));
+        modal.show();
+        logDebug("Transcription API key missing, showing modal.", true);
+        throw new Error("API key missing");
+      }
+      return key;
+  }
+  
+  // --- AUTHENTICATION LOGIC ---
+  
+  // Function to show/hide the main app and login views
+  function toggleAppView(showMainApp) {
+      $('main-app-container').style.display = showMainApp ? 'flex' : 'none';
+      $('login-view').style.display = showMainApp ? 'none' : 'flex';
+  }
+
+  function checkLogin() {
+      const loggedIn = localStorage.getItem('isLoggedIn');
+      
+      // If already logged in, show main app immediately
+      if (loggedIn === 'true') {
+          state.isLoggedIn = true;
+          toggleAppView(true);
+          logDebug("User automatically logged in.");
+      } else {
+          // If not logged in, show login view
+          toggleAppView(false);
+      }
+
+      // Login Button event listener (Full Screen Login View)
+      $('loginBtnFull').addEventListener('click', async () => {
+          const username = $('loginUsernameInput').value;
+          const password = $('loginPasswordInput').value;
+          
+          const expectedUser = LOGIN_USERNAME;
+          const expectedPass = LOGIN_PASSWORD;
+
+          if (username === expectedUser && password === expectedPass) {
+              state.isLoggedIn = true;
+              localStorage.setItem('isLoggedIn', 'true');
+              
+              toggleAppView(true);
+              
+              logDebug("Login successful.");
+              loadSettingsFromLocal();
+              loadGoogleMapsScript(); 
+          } else {
+              $('loginMessage').textContent = "Invalid username or password.";
+          }
+      });
+  }
+  
+  function handleSettingsTabClick(e) {
+      if (!$('settings-tab').classList.contains('active')) {
+          e.preventDefault();
+          const settingsAccessModal = new bootstrap.Modal($('settingsAccessModal'));
+          settingsAccessModal.show();
+          
+          $('settingsUnlockBtn').onclick = () => {
+              const enteredPass = $('settingsPassword').value;
+              const expectedPass = SETTINGS_PASSWORD;
+
+              if (enteredPass === expectedPass) {
+                  settingsAccessModal.hide();
+                  
+                  const settingsTab = new bootstrap.Tab($('settings-tab'));
+                  settingsTab.show();
+                  
+                  $('settingsPassword').value = '';
+                  $('settingsMessage').textContent = '';
+                  logDebug("Settings unlocked successfully.");
+              } else {
+                  $('settingsMessage').textContent = "Invalid password.";
+              }
+          };
+      }
+  }
+
+
+  // -----------------------
+  // Map & stations (RESTORED GOOGLE MAPS JS API)
+  // -----------------------
+  
+  // NEW function to load the Google Maps script dynamically using the state API key
+  function loadGoogleMapsScript() {
+    if (!state.GOOGLE_API_KEY) {
+        logDebug("Google Maps API Key is missing. Cannot load map script.", true);
+        setStatus("Map API key missing. Add key in Settings and click Save.");
+        return;
+    }
+
+    const existing = document.querySelector('script[data-google-maps]');
+    if (existing) {
+        // If script exists, just call initMap if ready, otherwise wait for callback
+        if (window.google) initMap();
+        return;
+    }
+    
+    // Construct the script tag with the dynamic API key
+    const script = document.createElement('script');
+    script.setAttribute('src', `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(state.GOOGLE_API_KEY)}&libraries=places,geometry&callback=initMap`);
+    script.setAttribute('async', '');
+    script.setAttribute('defer', '');
+    script.setAttribute('data-google-maps', '1'); // Custom attribute to track injection
+    
+    script.onerror = (e) => {
+        logDebug("Failed to load Google Maps script. Check API Key/Network.", true);
+        setStatus("Failed to load Google Maps. Check API Key in settings.");
+    };
+    
+    document.head.appendChild(script);
+    logDebug("Attempting to load Google Maps script with API key...");
+  }
+
+  // This is the global callback function defined in the dynamically created script tag
+  window.initMap = function() {
+    if (!state.isLoggedIn) {
+        logDebug("Google Maps loaded, but user is not logged in. Waiting for login...");
+        return; 
+    }
+    
+    // --- ICON DEFINITIONS (Use Google's default markers) ---
+    FIRE_STATION_ICON = null; // Use default Google Marker
+    INCIDENT_ICON = null; // Use default Google Marker
+
+    // --------------------------------------------------------------------------------------
+    
+    logDebug("Initializing Google Map with Markers/Routing...");
+    
+    const center = state.DEFAULT_LOCATION;
+    // Map initialization
+    state.map = new google.maps.Map(document.getElementById('map'), { 
+        center, 
+        zoom: state.DEFAULT_ZOOM, 
+        mapTypeId: google.maps.MapTypeId[$('mapTypeSelect').value] || google.maps.MapTypeId.ROADMAP
+    });
+    
+    // Services initialization
+    state.directionsService = new google.maps.DirectionsService();
+    // Set directionsRenderer polyline to transparent (0.0 opacity) so we can draw custom colored segments over the path
+    state.directionsRenderer = new google.maps.DirectionsRenderer({
+        map: state.map, 
+        suppressMarkers: true, 
+        preserveViewport: true,
+        polylineOptions: {
+            strokeOpacity: 0.0, // Make the default line transparent
+            strokeWeight: 0,
+        }
+    });
+    
+    // Traffic Layer initialization - REMOVED BY DEFAULT
+    // state.trafficLayer = new google.maps.TrafficLayer();
+    // state.trafficLayer.setMap(state.map); 
+    // logDebug("Traffic layer enabled on map.");
+    
+    // Load stations and initial markers
+    loadStations();
+    
+    // Force resize to fix map tiles if layout proportions changed
+    google.maps.event.trigger(state.map, 'resize');
+  }
+
+
+  async function loadStations(){
+    if (!state.isLoggedIn || !state.map) return;
+    const url = state.KML_URL || $('kmlUrl').value;
+    if(!url){ setStatus("No KML URL set. Update Settings."); return; }
+    showLoading("Loading station data...");
+    logDebug(`Fetching stations from KML: ${url}`);
+    
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      const text = await res.text();
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(text, "application/xml");
+      const placemarks = xml.querySelectorAll('Placemark');
+      const stations = []; let id = 1;
+      
+      placemarks.forEach(pm => {
+        const name = pm.querySelector('name') ? pm.querySelector('name').textContent.trim() : `Station ${id}`;
+        const coords = pm.querySelector('coordinates') ? pm.querySelector('coordinates').textContent.trim() : null;
+        const address = pm.querySelector('address') ? pm.querySelector('address').textContent.trim() : '';
+        
+        if(coords){
+          const parts = coords.split(',');
+          // KML coordinates are typically (Lng, Lat, Alt)
+          const lng = parseFloat(parts[0]); 
+          const lat = parseFloat(parts[1]);
+          // Initialize travel time and duration_seconds here
+          stations.push({id:id, name, lat, lng, address, dist: 0, travel_time: 'N/A', duration_seconds: Infinity}); id++;
+        }
+      });
+      
+      state.stations = stations; 
+      populateStationTable(); 
+      addStationMarkers(); 
+      setStatus(`Loaded ${stations.length} fire stations.`);
+      
+    } catch(e){ 
+      logDebug(`Failed to load KML stations: ${e.message}`, true); 
+      setStatus('Failed to load stations: ' + e.message);
+    } finally { 
+      hideLoading(); 
+    }
+  }
+
+  function populateStationTable(){
+    const tbody = $('stationsTable').querySelector('tbody'); tbody.innerHTML = '';
+    
+    let sorted = state.stations.slice();
+    const sortValue = $('sortSelect').value;
+
+    if (state.userCoord) {
+        // Sort by calculated metric if incident location is set
+        if (sortValue === 'time') {
+            sorted.sort((a,b)=> a.duration_seconds - b.duration_seconds);
+        } else { // 'distance' or default
+            sorted.sort((a,b)=> a.dist - b.dist);
+        }
+    } else {
+         // Default sort by name if no incident location is set
+        sorted.sort((a,b)=> a.name.localeCompare(b.name));
+    }
+
+    sorted.forEach(s=>{
+      const travelTimeDisplay = s.travel_time || 'N/A';
+      const distanceDisplay = s.dist ? s.dist.toFixed(2) : 'N/A';
+
+      const tr = document.createElement('tr'); 
+      tr.classList.add('cursor-pointer');
+      
+      // Highlight the selected nearest station
+      if(state.nearestCoord && s.lat === state.nearestCoord.lat && s.lng === state.nearestCoord.lng) {
+          tr.classList.add('table-primary');
+      }
+
+      tr.innerHTML = `<td>${s.id}</td><td class="station-name">${s.name}</td><td>${distanceDisplay}</td><td>${travelTimeDisplay}</td>`;
+      tr.addEventListener('click', ()=> onStationClick(s));
+      tbody.appendChild(tr);
+    });
+  }
+
+  function addStationMarkers(){
+    if(!state.map) return;
+    // Clear previous markers
+    state.stationMarkers.forEach(m => m.setMap(null)); state.stationMarkers = [];
+    
+    // Set map type
+    const mapType = $('mapTypeSelect').value;
+    state.map.setMapTypeId(google.maps.MapTypeId[mapType]);
+
+    // Create new markers using default map marker
+    state.stations.forEach(s=>{
+      const marker = new google.maps.Marker({ 
+          position: {lat: s.lat, lng: s.lng}, 
+          map: state.map, 
+          title: s.name, 
+          icon: FIRE_STATION_ICON, // Default marker (null)
+          label: { 
+              text: s.id.toString(), 
+              color: '#000', // Black text for label
+              fontSize: '12px',
+              fontWeight: 'bold'
+          } 
+      });
+      
+      marker.addListener('click', ()=> onStationClick(s));
+      state.stationMarkers.push(marker);
+    });
+  }
+
+  function addIncidentMarker(){ 
+      if(!state.map) return; 
+      // Clear previous incident marker
+      if(state.incidentMarker) state.incidentMarker.setMap(null); 
+      
+      if(state.userCoord){ 
+          state.incidentMarker = new google.maps.Marker({ 
+              position: {lat: state.userCoord[0], lng: state.userCoord[1]}, 
+              map: state.map, 
+              title: 'Incident Location: ' + $('locationInput').value, 
+              icon: INCIDENT_ICON, // Default marker (null)
+              label: { 
+                  text: '!', 
+                  color: '#000', 
+                  fontSize: '16px',
+                  fontWeight: 'bold'
+              } 
+          }); 
+      } 
+  }
+
+  function onStationClick(station){ 
+    state.nearestCoord = {lat: station.lat, lng: station.lng}; 
+    state.nearestStationAddress = station.address;
+    
+    if(state.map) {
+        state.map.panTo(state.nearestCoord);
+        state.map.setZoom(13);
+    }
+    
+    // Highlight table row for the selected station
+    populateStationTable(); 
+    
+    if(state.userCoord) {
+        drawRoute(); 
+    }
+  }
+
+  /**
+   * Calculates travel times for ALL stations to the incident location.
+   */
+  async function calculateTravelTimesForAllStations(incidentCoord){
+    if(!state.directionsService || state.isCalculatingTravelTime) return;
+    
+    state.isCalculatingTravelTime = true;
+    showLoading("Calculating travel times...");
+    setStatus("Calculating real-time travel times for all stations...");
+
+    const modeKey = $('modeSelect').value;
+    // Force to Driving if not Transit (Transit doesn't support traffic model)
+    const mode = modeKey === 'Transit' ? 'transit' : 'driving'; 
+    
+    const requestPromises = state.stations.map(station => {
+        return new Promise(resolve => {
+            const request = {
+                origin: { lat: station.lat, lng: station.lng },
+                destination: { lat: incidentCoord[0], lng: incidentCoord[1] },
+                travelMode: google.maps.TravelMode[ mode.toUpperCase() ] || google.maps.TravelMode.DRIVING,
+                drivingOptions: mode.toUpperCase() === 'DRIVING' ? {
+                    // ACTIVATE TRAFFIC MODEL FOR REAL-TIME CALCULATION
+                    departureTime: new Date(Date.now()),
+                    trafficModel: 'bestguess' 
+                } : undefined,
+            };
+            
+            state.directionsService.route(request, (result, status) => {
+                if (status === 'OK') {
+                    const leg = result.routes[0].legs[0];
+                    // Prefer duration_in_traffic if available and mode is DRIVING
+                    station.travel_time = leg.duration_in_traffic && mode.toUpperCase() === 'DRIVING' ? leg.duration_in_traffic.text : leg.duration.text;
+                    station.duration_seconds = leg.duration_in_traffic && mode.toUpperCase() === 'DRIVING' ? leg.duration_in_traffic.value : leg.duration.value; 
+                } else {
+                    station.travel_time = 'Error';
+                    station.duration_seconds = Infinity;
+                }
+                resolve();
+            });
+        });
+    });
+
+    await Promise.all(requestPromises);
+
+    state.isCalculatingTravelTime = false;
+    hideLoading();
+
+    // Re-populate and re-sort the table with new data
+    populateStationTable();
+    
+    // Find the nearest station based on the shortest time
+    const nearest = state.stations.slice().sort((a, b) => a.duration_seconds - b.duration_seconds)[0];
+
+    if(nearest && nearest.duration_seconds !== Infinity) {
+        state.nearestCoord = {lat: nearest.lat, lng: nearest.lng};
+        state.nearestStationAddress = nearest.address;
+
+        setStatus(`Travel times updated. Nearest station: ${nearest.name} (${nearest.travel_time})`);
+        
+        // Draw the route for the nearest one
+        drawRoute();
+    } else {
+        setStatus("Travel times updated. No routes could be calculated.");
+    }
+  }
+
+  // Draw route only draws the map line for the selected/nearest station
+  function drawRoute(){
+    if(!state.map || !state.nearestCoord || !state.userCoord) return;
+    if(!state.directionsService || !state.directionsRenderer) return;
+
+    // Clear previous traffic polylines
+    state.trafficPolylines.forEach(p => p.setMap(null));
+    state.trafficPolylines = [];
+    
+    const modeKey = $('modeSelect').value;
+    const mode = state.TRAVEL_MODES && state.TRAVEL_MODES[modeKey] ? state.TRAVEL_MODES[modeKey] : modeKey.toLowerCase();
+    showLoading("Drawing route...");
+    
+    const request = {
+      origin: state.nearestCoord,
+      destination: { lat: state.userCoord[0], lng: state.userCoord[1] },
+      travelMode: google.maps.TravelMode[ mode.toUpperCase() ] || google.maps.TravelMode.DRIVING,
+      provideRouteAlternatives: false,
+      drivingOptions: mode.toUpperCase() === 'DRIVING' ? {
+          departureTime: new Date(Date.now()),
+          trafficModel: 'bestguess' 
+      } : undefined,
+    };
+    
+    // 1. Clear the main route line first
+    state.directionsRenderer.set('directions', null); 
+    
+    state.directionsService.route(request, (result, status) => {
+      hideLoading();
+      if(status === 'OK'){
+        const route = result.routes[0];
+        const leg = route.legs[0];
+        
+        const durationText = leg.duration_in_traffic ? leg.duration_in_traffic.text : leg.duration.text;
+        const isDrivingWithTraffic = leg.duration_in_traffic && mode.toUpperCase() === 'DRIVING';
+        
+        // 2. Set the DirectionsRenderer options to draw a transparent polyline.
+        state.directionsRenderer.setOptions({
+            directions: result, 
+            map: state.map,
+            suppressMarkers: true,
+            preserveViewport: true,
+            polylineOptions: {
+                strokeOpacity: 0.0, // Set the default renderer line to invisible
+                strokeWeight: 0,
+            }
+        });
+        
+        // 3. Manually draw the segmented polyline based on steps
+        route.legs[0].steps.forEach(step => {
+            const path = step.path.map(p => ({ lat: p.lat(), lng: p.lng() }));
+            
+            let color = '#007bff'; // Default: Blue (Clear traffic)
+            let weight = 6;
+            
+            // --- TRAFFIC SEGMENTATION LOGIC ---
+            const stepTravelTime = step.duration_in_traffic ? step.duration_in_traffic.value : step.duration.value;
+            const stepIdealTime = step.duration.value;
+            const stepDelayPercent = (stepTravelTime / stepIdealTime) * 100;
+
+            if (isDrivingWithTraffic) {
+                if (stepDelayPercent > 130) {
+                    // Heavy delay (Red)
+                    color = '#D93025'; 
+                    weight = 8;
+                } else if (stepDelayPercent > 115) {
+                    // Moderate delay (Orange)
+                    color = '#FF9900'; 
+                    weight = 8;
+                } else if (stepDelayPercent > 105) {
+                    // Minor delay (Yellow)
+                    color = '#FFC300'; 
+                    weight = 8;
+                }
+            }
+            
+            // Draw the segment
+            const polylineSegment = new google.maps.Polyline({
+                path: path,
+                geodesic: false,
+                strokeColor: color, 
+                strokeOpacity: 1.0,
+                strokeWeight: weight, 
+                map: state.map
+            });
+            state.trafficPolylines.push(polylineSegment);
+        });
+        
+        setStatus(`Route: ${leg.distance.text} • ${durationText} • ${$('modeSelect').value}`);
+        $('trafficStatus').innerText = isDrivingWithTraffic ? 'Traffic: Real-Time' : 'Traffic: Standard'; 
+        $('trafficUpdated').innerText = isDrivingWithTraffic ? ' (Live)' : '';
+      } else { 
+        logDebug(`Route drawing failed: ${status}`, true); 
+        setStatus('Route drawing failed: ' + status);
+      }
+    });
+  }
+
+  function clearRoute(){ 
+    if(state.directionsRenderer) state.directionsRenderer.set('directions', null); 
+    
+    // Clear traffic polylines
+    state.trafficPolylines.forEach(p => p.setMap(null));
+    state.trafficPolylines = [];
+    
+    // Clear incident marker
+    if(state.incidentMarker) state.incidentMarker.setMap(null); 
+    state.incidentMarker = null;
+    
+    state.nearestCoord = null;
+    state.userCoord = null;
+    state.incidentAddress = '';
+    state.nearestStationAddress = '';
+
+    // Reset table distances/times
+    state.stations.forEach(s => { s.dist = 0; s.travel_time = 'N/A'; s.duration_seconds = Infinity; });
+    populateStationTable();
+    
+    setStatus('Route cleared. Map ready.'); 
+  }
+
+  // -----------------------
+  // Gemini 
+  // -----------------------
+  async function extractWithGeminiSDKFromEdited(transcriptText){
+    // ... [Gemini extraction logic remains the same]
+    if(!transcriptText || !transcriptText.trim()){ setStatus('No transcript text to extract.'); return null; }
+    const apiKey = state.GEMINI_API_KEY || $('geminiApiKey').value.trim();
+    if(!apiKey){ setStatus('Set AI Engine API key in Settings to extract.'); return null; }
+    showLoading("Extracting incident details (AI)...");
+    logDebug("Starting AI extraction...");
+    try {
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: state.MODEL_NAME || $('modelName').value.trim() || 'gemini-2.5-flash' });
+      const prompt = `You are an expert fire incident analyst. Analyze the following transcription from a fire department call or report. Extract and structure the key details if present. If a detail is not mentioned or unclear, state "Not mentioned" or "Unclear".
+
+Provide your analysis in the following JSON format only (no additional text):
+
+{
+  "location": "Full address or location description",
+  "building": "Specific building/area",
+  "roadblock": "Roadblock or route info",
+  "zipcode": "Zipcode if present",
+  "dangers": [],
+  "status": "Active/Resolved/Unclear",
+  "spam_probability": 0.0
+}
+
+Transcription:
+${transcriptText}`;
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      const text = response.text ? response.text() : JSON.stringify(response);
+      hideLoading();
+      const parsed = tryParseJsonFromString(text);
+      if(parsed) return parsed;
+      return { raw: text };
+    } catch(err){
+      hideLoading();
+      logDebug(`AI extraction failed: ${err.message || err}`, true);
+      setStatus('AI extraction failed: ' + (err.message || err));
+      return null;
+    }
+  }
+
+  function tryParseJsonFromString(s){
+    if(!s) return null;
+    const start = s.indexOf('{'); const end = s.lastIndexOf('}');
+    if(start === -1 || end === -1) return null;
+    const candidate = s.substring(start, end+1);
+    try { return JSON.parse(candidate); } catch(e){ return null; }
+  }
+
+  // ------------------------------------
+  // Soniox Transcription (Merged Logic)
+  // ------------------------------------
+  const SONIOX_URL = "wss://stt-rt.soniox.com/transcribe-websocket";
+  
+  // Mapping select value to Soniox language codes
+  const LANGUAGE_MAP = {
+      'hi': 'hi',
+      'en': 'en',
+      'mr': 'mr',
+      'gu': 'gu',
+      'es': 'es',
+  };
+
+  function floatTo16BitPCM(float32Array) {
+    const buffer = new ArrayBuffer(float32Array.length * 2);
+    const view = new DataView(buffer);
+    let offset = 0;
+    for (let i = 0; i < float32Array.length; i++, offset += 2) {
+      let s = Math.max(-1, Math.min(1, float32Array[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return buffer;
+  }
+
+  function buildConfig(apiKey) {
+    const translationTarget = $('translationSelect').value;
+    const config = {
+      api_key: apiKey,
+      model: "stt-rt-preview",
+      enable_language_identification: true,
+      enable_speaker_diarization: true,
+      enable_endpoint_detection: true,
+      language_hints: ["hi","en","es","mr","gu"],
+      audio_format: "pcm_s16le",
+      sample_rate: 16000,
+      num_channels: 1
+    };
+    
+    if (translationTarget !== "none" && LANGUAGE_MAP[translationTarget]) {
+        config.translation = { 
+            type: "one_way", 
+            target_language: LANGUAGE_MAP[translationTarget] 
+        };
+    }
+    
+    return config;
+  }
+
+  function clearTranscript() {
+    state.finalTokens = [];
+    $('transcript').innerHTML = ''; // Use innerHTML for translation line formatting
+    logDebug("Transcript cleared.");
+  }
+  
+  function getTokensToRender(tokenArray) {
+      return tokenArray.map(t => ({
+          speaker: t.speaker ?? null,
+          original_text: t.text,
+          translation_text: (t.translation && t.translation.text) ? t.translation.text : null
+      }));
+  }
+
+
+  function renderTokens(finalTokensArr = state.finalTokens, nonFinalArr = []) {
+    const transcriptEl = $('transcript');
+    if(document.activeElement === transcriptEl) return;
+    
+    const translationTarget = $('translationSelect').value;
+    const isTranslationActive = translationTarget !== 'none' && LANGUAGE_MAP[translationTarget];
+    
+    const processedFinal = getTokensToRender(finalTokensArr);
+    const processedNonFinal = getTokensToRender(nonFinalArr);
+    
+    const all = [...processedFinal, ...processedNonFinal];
+    let lines = [];
+    let currentSpeaker = null;
+    let currentOriginalText = '';
+    let currentTranslatedText = '';
+
+    const flushLine = () => {
+        if (currentSpeaker !== null && currentOriginalText.trim() !== '') {
+            // Original Line
+            let line = `<span class="fw-bold">Speaker ${currentSpeaker}:</span> ${currentOriginalText}`;
+            
+            // Translation Line (on new line with indent)
+            if (isTranslationActive && currentTranslatedText.trim() !== '') {
+                line += `<span class="translation-line">Translation: ${currentTranslatedText}</span>`;
+            }
+            lines.push(line);
+        }
+        currentOriginalText = '';
+        currentTranslatedText = '';
+    };
+
+    for (const t of all) {
+        const spk = (t.speaker !== undefined && t.speaker !== null) ? t.speaker : '0';
+
+        if (spk !== currentSpeaker) {
+            flushLine();
+            currentSpeaker = spk;
+        }
+        
+        currentOriginalText += t.original_text;
+        
+        if (isTranslationActive && t.translation_text) {
+            currentTranslatedText += t.translation_text;
+        }
+    }
+    flushLine();
+    
+    const newHtml = lines.join('<br>');
+    if (transcriptEl.innerHTML !== newHtml) {
+        transcriptEl.innerHTML = newHtml;
+        transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    }
+  }
+
+  async function closeWebSocket(ws) {
+    return new Promise(resolve => {
+      if (!ws || ws.readyState === WebSocket.CLOSED) return resolve();
+      ws.onclose = () => {
+        logDebug("Soniox WebSocket closed.");
+        resolve();
+      }
+      try {
+        if(ws.readyState === WebSocket.OPEN) ws.send(""); // Signal end of audio
+        ws.close();
+      } catch(e) { 
+        logDebug(`Error closing WS: ${e.message}`, true);
+        resolve();
+      }
+    });
+  }
+
+  async function stopAll() {
+    await stopMp3();
+    await stopMic();
+    setSonioxStatus('Idle');
+  }
+
+  // 🎤 Mic (unchanged)
+  async function startMic() {
+    try {
+      const apiKey = getSonioxApiKey();
+      await stopAll();
+      setSonioxStatus('Mic: Connecting...', 'bg-warning text-dark');
+      
+      const ws = new WebSocket(SONIOX_URL);
+      ws.binaryType = 'arraybuffer';
+      
+      ws.onopen = async () => {
+        ws.send(JSON.stringify(buildConfig(apiKey)));
+        state.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.audioContext = new AudioContext({ sampleRate: 16000 });
+        const source = state.audioContext.createMediaStreamSource(state.mediaStream);
+        state.processor = state.audioContext.createScriptProcessor(4096, 1, 1);
+        
+        state.processor.onaudioprocess = e => {
+          const pcm = floatTo16BitPCM(e.inputBuffer.getChannelData(0));
+          if(ws.readyState === WebSocket.OPEN) ws.send(pcm);
+        };
+        
+        source.connect(state.processor);
+        state.processor.connect(state.audioContext.destination);
+        state.wsMic = ws;
+        state.micActive = true;
+        $('micToggleBtn').textContent = '⏹ Stop Mic';
+        $('micToggleBtn').classList.remove('btn-success');
+        $('micToggleBtn').classList.add('btn-danger', 'btn-recording');
+        logDebug("Mic streaming successfully started.");
+      };
+      
+      ws.onmessage = e => handleSonioxMessage(e.data);
+      ws.onerror = (e) => {
+          logDebug('Mic WS error.', true);
+          setSonioxStatus('Mic: Error', 'bg-danger text-white');
+          stopMic();
+      };
+      ws.onclose = () => {
+          if(state.micActive) stopMic();
+      };
+
+    } catch(e) {
+      logDebug(`Failed to start Mic: ${e.message}`, true);
+      stopMic(); 
+    }
+  }
+
+  async function stopMic() {
+    if (state.processor) { state.processor.disconnect(); state.processor = null; }
+    if (state.audioContext) { await state.audioContext.close(); state.audioContext = null; }
+    if (state.mediaStream) { state.mediaStream.getTracks().forEach(t => t.stop()); state.mediaStream = null; }
+    if (state.wsMic) await closeWebSocket(state.wsMic);
+    state.wsMic = null;
+    state.micActive = false;
+    $('micToggleBtn').textContent = '🎤 Start Mic';
+    $('micToggleBtn').classList.remove('btn-danger', 'btn-recording');
+    $('micToggleBtn').classList.add('btn-success');
+    setSonioxStatus('Idle');
+    logDebug("Mic streaming stopped.");
+  }
+
+  // 📂 MP3 (unchanged)
+  async function startMp3(file) {
+    try {
+      const apiKey = getSonioxApiKey();
+      await stopAll(); 
+      setSonioxStatus(`MP3: Streaming ${file.name}...`, 'bg-info text-white');
+      
+      const ws = new WebSocket(SONIOX_URL);
+      ws.binaryType = 'arraybuffer';
+      
+      ws.onopen = async () => {
+        const cfg = buildConfig(apiKey);
+        cfg.audio_format = "auto"; delete cfg.sample_rate; delete cfg.num_channels;
+        ws.send(JSON.stringify(cfg));
+        logDebug(`Starting file stream: ${file.name} (${file.size} bytes)`);
+        
+        const buf = await file.arrayBuffer();
+        const chunkSize = 3840 * 4;
+        
+        state.mp3Active = true; 
+        
+        for (let i = 0; i < buf.byteLength; i += chunkSize) {
+          if (!state.mp3Active || ws.readyState !== WebSocket.OPEN) { 
+            logDebug("MP3 stream stopped by user/error mid-upload.");
+            break;
+          }
+          ws.send(buf.slice(i, i + chunkSize));
+          await new Promise(r => setTimeout(r, 60)); 
+        }
+        
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(""); 
+            logDebug("File stream complete. Sent end-of-audio signal.");
+        }
+      };
+      
+      ws.onmessage = e => handleSonioxMessage(e.data);
+      ws.onerror = (e) => {
+          logDebug('MP3 WS error.', true);
+          setSonioxStatus('MP3: Error', 'bg-danger text-white');
+          stopMp3(ws);
+      };
+      ws.onclose = () => {
+          if(state.mp3Active) {
+              state.mp3Active = false;
+              setSonioxStatus('Finished', 'bg-success text-white');
+              if (state.isLoggedIn) {
+                  $('extractBtn').click();
+              }
+          }
+      };
+      
+      state.wsMp3 = ws;
+
+    } catch(e) {
+        logDebug(`Failed to stream MP3: ${e.message}`, true);
+        stopMp3();
+    }
+  }
+
+  async function stopMp3(wsInstance = state.wsMp3) {
+    if (wsInstance) {
+        await closeWebSocket(wsInstance);
+        if (wsInstance === state.wsMp3) {
+            state.wsMp3 = null;
+        }
+    }
+    state.mp3Active = false;
+    if (!state.micActive) {
+        setSonioxStatus('Idle');
+    }
+    logDebug("MP3 stream stopped.");
+  }
+  
+  function handleSonioxMessage(data) {
+    try {
+      const res = JSON.parse(data);
+      if (res.error_code) { 
+          logDebug(`Transcription API error: ${res.error_message || res.error_code}`, true);
+          setSonioxStatus('API Error', 'bg-danger text-white');
+          if (res.error_code !== 1000) { 
+              stopAll();
+          }
+          return; 
+      }
+      
+      const nonFinal = [];
+      if (res.tokens) {
+        for (const t of res.tokens) {
+          if (!t.text) continue;
+          if (t.is_final) {
+            const tokenToPush = { 
+                speaker: t.speaker ?? null, 
+                text: t.text, 
+                translation: t.translation || null 
+            };
+            const textToPush = t.text.trim();
+            const lastToken = state.finalTokens[state.finalTokens.length - 1];
+
+            if (!lastToken || lastToken.text.trim() !== textToPush) {
+                state.finalTokens.push(tokenToPush);
+            }
+          } else {
+            nonFinal.push({ speaker: t.speaker ?? null, text: t.text, translation: t.translation || null });
+          }
+        }
+      }
+      renderTokens(state.finalTokens, nonFinal);
+      
+      if (res.finished) {
+        setSonioxStatus('Finished', 'bg-success text-white');
+        stopAll();
+        if (state.isLoggedIn) {
+            $('extractBtn').click();
+        }
+      }
+
+    } catch (e) {
+        logDebug('Error handling Transcription message.', true);
+    }
+  }
+  // ------------------------------------
+  // End Soniox Logic
+  // ------------------------------------
+  
+  // -----------------------
+  // Resizing/Layout Logic (unchanged)
+  // -----------------------
+  
+  const LAYOUT_KEY = 'mumbai_fire_layout';
+  const COLUMNS = ['col1', 'col2', 'col3'];
+
+  function saveLayoutState() {
+    if (window.innerWidth <= 992) return;
+    const layout = $('resizable-layout');
+    if (!layout) return;
+    const totalWidth = layout.offsetWidth;
+    const gutterWidth = $('gutter1').offsetWidth;
+    const contentWidth = totalWidth - (gutterWidth * 2);
+
+    const proportions = COLUMNS.map(id => {
+      const col = $(id);
+      return col.offsetWidth / contentWidth;
+    });
+
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(proportions));
+      logDebug("Layout state saved.");
+    } catch(e) {
+      logDebug("Failed to save layout state.", true);
+    }
+  }
+
+  function restoreLayoutState() {
+    if (window.innerWidth <= 992) return;
+    const saved = localStorage.getItem(LAYOUT_KEY);
+    if (!saved) return;
+
+    try {
+      const proportions = JSON.parse(saved);
+      if (proportions.length !== COLUMNS.length) throw new Error("Invalid proportions array length.");
+      
+      COLUMNS.forEach((id, index) => {
+        const col = $(id);
+        if (col) {
+          col.style.flexBasis = `${proportions[index] * 100}%`;
+          col.style.flexGrow = 1; 
+        }
+      });
+      logDebug("Layout state restored.");
+
+    } catch(e) {
+      logDebug(`Failed to restore layout state: ${e.message}`, true);
+      localStorage.removeItem(LAYOUT_KEY);
+    }
+  }
+
+  function startResizing(e) {
+    if (window.innerWidth <= 992) return; 
+    const gutterId = e.target.id;
+    state.resizingGutter = e.target;
+    state.isResizing = true;
+    state.initialX = e.clientX;
+    document.body.style.cursor = 'col-resize';
+    
+    if (gutterId === 'gutter1') {
+      state.resizingCol1 = $('col1');
+      state.resizingCol2 = $('col2');
+    } else if (gutterId === 'gutter2') {
+      state.resizingCol1 = $('col2');
+      state.resizingCol2 = $('col3');
+    }
+
+    if (state.resizingCol1 && state.resizingCol2) {
+        state.initialWidth1 = state.resizingCol1.offsetWidth;
+        state.initialWidth2 = state.resizingCol2.offsetWidth;
+        
+        state.resizingCol1.style.flexGrow = 0; 
+        state.resizingCol2.style.flexGrow = 0;
+        state.resizingCol1.style.flexBasis = `${state.initialWidth1}px`;
+        state.resizingCol2.style.flexBasis = `${state.initialWidth2}px`;
+    }
+
+    document.addEventListener('mousemove', resizeColumns);
+    document.addEventListener('mouseup', stopResizing);
+  }
+
+  function resizeColumns(e) {
+    if (!state.isResizing || !state.resizingCol1 || !state.resizingCol2) return;
+
+    const dx = e.clientX - state.initialX;
+    const isGutter1 = state.resizingGutter.id === 'gutter1';
+
+    let newWidth1, newWidth2;
+
+    if (isGutter1) {
+        newWidth1 = state.initialWidth1 + dx;
+        newWidth2 = state.initialWidth2 - dx;
+    } else {
+        newWidth1 = state.initialWidth1 + dx; 
+        newWidth2 = state.initialWidth2 - dx;
+    }
+
+    const minWidth = 250;
+    const totalWidth = state.initialWidth1 + state.initialWidth2;
+
+    if (newWidth1 < minWidth) {
+        newWidth1 = minWidth;
+        newWidth2 = totalWidth - minWidth;
+    }
+    if (newWidth2 < minWidth) {
+        newWidth2 = minWidth;
+        newWidth1 = totalWidth - minWidth;
+    }
+    
+    state.resizingCol1.style.flexBasis = `${newWidth1}px`;
+    state.resizingCol2.style.flexBasis = `${newWidth2}px`;
+
+    if (window.google && state.map) {
+        google.maps.event.trigger(state.map, 'resize');
+    }
+  }
+
+  function stopResizing() {
+    if (!state.isResizing) return;
+    state.isResizing = false;
+    document.body.style.cursor = '';
+    
+    if (state.resizingCol1 && state.resizingCol2) {
+        
+        const layout = $('resizable-layout');
+        const gutterWidth = $('gutter1').offsetWidth;
+        const totalContentWidth = layout.offsetWidth - (gutterWidth * 2);
+        const finalWidths = COLUMNS.map(id => $(id).offsetWidth);
+        const proportions = finalWidths.map(width => width / totalContentWidth);
+
+        COLUMNS.forEach((id, index) => {
+            const col = $(id);
+            if (col) {
+                col.style.flexBasis = `${proportions[index] * 100}%`;
+                col.style.flexGrow = 1;
+            }
+        });
+        
+        saveLayoutState();
+    }
+
+    document.removeEventListener('mousemove', resizeColumns);
+    document.removeEventListener('mouseup', stopResizing);
+  }
+
+
+  // -----------------------
+  // small utils (RESTORED GOOGLE MAPS JS API)
+  // -----------------------
+  function haversine(lat1, lon1, lat2, lon2){ const R = 6371.0; const toRad = v => v * Math.PI / 180; const phi1 = toRad(lat1), phi2 = toRad(lat2); const dphi = toRad(lat2 - lat1), dlambda = toRad(lon2 - lon1); const a = Math.sin(dphi/2)**2 + Math.cos(phi1)*Math.cos(phi2)*Math.sin(dlambda/2)**2; return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); }
+
+  async function geocodeAddress(address){
+    return new Promise((resolve) => {
+      // Check for 'google' before attempting to use it
+      if(!window.google || !google.maps || !google.maps.Geocoder){ 
+        logDebug('Google Maps Geocoder not loaded.', true); 
+        setStatus('Google Maps Geocoder not loaded.');
+        return resolve(null); 
+      }
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ address: address }, (results, status) => {
+        if (status === 'OK' && results[0]) {
+          const loc = results[0].geometry.location;
+          logDebug(`Geocoding successful: ${loc.lat()}, ${loc.lng()}`);
+          resolve({lat: loc.lat(), lng: loc.lng(), address: results[0].formatted_address});
+        } else {
+          logDebug(`Geocoding failed for address: ${address}. Status: ${status}`, true);
+          setStatus('Geocoding failed: ' + status);
+          resolve(null);
+        }
+      });
+    });
+  }
+
+
+  /**
+   * Performs the geocoding, setting incident address, and calculating distances.
+   */
+  async function performApprovalAndRouting() {
+    if (!state.isLoggedIn || !state.map) { 
+        setStatus('Map not initialized. Check login/API key.'); 
+        return; 
+    }
+    const address = $('locationInput').value.trim();
+    if(!address || address === 'N/A'){ setStatus('No valid location to approve.'); return; }
+    if(!state.GOOGLE_API_KEY){ setStatus('Set Google Maps API Key in Settings.'); return; }
+    
+    showLoading("Geocoding address...");
+    const geo = await geocodeAddress(address);
+    hideLoading();
+    
+    if(!geo) return;
+    
+    // 1. Update State
+    state.userCoord = [geo.lat, geo.lng]; 
+    state.incidentAddress = geo.address; 
+    
+    // 2. Update Map UI
+    addIncidentMarker(); 
+    state.map.setCenter({lat:geo.lat, lng:geo.lng}); 
+    state.map.setZoom(13);
+    
+    // 3. Calculate Distances (Haversine for initial table sort)
+    state.stations.forEach(s=> s.dist = haversine(geo.lat, geo.lng, s.lat, s.lng));
+    
+    // 4. Calculate Real-Time Travel Times and draw route to nearest
+    await calculateTravelTimesForAllStations(state.userCoord);
+  }
+
+
+  // -----------------------
+  // Wiring and UI
+  // -----------------------
+  document.addEventListener('DOMContentLoaded', ()=> {
+    // Check login status first
+    checkLogin();
+    
+    // Load settings immediately on DOM content load
+    loadSettingsFromLocal();
+    
+    // If the user is logged in, attempt to load the map script
+    if (state.isLoggedIn) {
+        loadGoogleMapsScript();
+    }
+
+    $('trafficStatus').innerText = 'Traffic: Enabled';
+
+    $('autoApproveToggle').addEventListener('change', (e) => {
+        state.isAutoApproveEnabled = e.target.checked;
+        localStorage.setItem('autoApproveState', state.isAutoApproveEnabled);
+        logDebug(`Auto-Approve toggled to: ${state.isAutoApproveEnabled}`);
+    });
+
+    // --- Resizing Wiring (unchanged) ---
+    $('gutter1').addEventListener('mousedown', startResizing);
+    $('gutter2').addEventListener('click', startResizing); 
+    $('gutter2').addEventListener('mousedown', startResizing);
+
+    window.addEventListener('resize', () => {
+        restoreLayoutState(); 
+        if (window.google && state.map) {
+            google.maps.event.trigger(state.map, 'resize');
+        }
+    });
+
+    // --- TAB WIRING (unchanged) ---
+    $('settings-tab').addEventListener('click', handleSettingsTabClick);
+
+
+    // Settings Tab Button Wiring (unchanged)
+    $('saveSettingsBtn').addEventListener('click', saveSettingsToLocal);
+    $('loadSettingsBtn').addEventListener('click', ()=> { loadSettingsFromLocal(); setStatus('Settings loaded.'); if(state.isLoggedIn) loadGoogleMapsScript(); });
+    // Soniox Modal Save Button Wiring (unchanged)
+    $('saveSonioxKeyModalBtn').addEventListener('click', () => {
+        const key = $('sonioxApiKeyModal').value.trim();
+        if(key) {
+            saveSettingsToLocal('SONIOX_API_KEY', key);
+            bootstrap.Modal.getInstance($('settingsModal')).hide();
+        } else {
+            // Using setStatus instead of alert
+            setStatus("Please enter a valid API Key in the modal.");
+        }
+    });
+
+    $('clearDebugBtn').addEventListener('click', ()=> { $('debugConsole').innerHTML = ''; });
+
+    $('refreshStationsBtn').addEventListener('click', ()=> loadStations());
+    $('downloadStationsBtn').addEventListener('click', ()=> { const blob = new Blob([JSON.stringify(state.stations, null, 2)], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fire_stations.json'; a.click(); });
+
+    // NEW TRANSCRIPTION WIRING (unchanged logic)
+    $('micToggleBtn').addEventListener('click', () => {
+        if (!state.isLoggedIn) { checkLogin(); return; }
+        if (state.micActive) {
+            stopMic();
+        } else {
+            clearTranscript(); 
+            startMic();
+        }
+    });
+    
+    $('translationSelect').addEventListener('change', () => {
+        if (state.micActive) {
+            logDebug("Translation setting changed. Restarting mic...");
+            clearTranscript();
+            startMic();
+        } else if (state.mp3Active) {
+            logDebug("Translation setting changed. Stopping MP3 stream. Please re-upload audio.");
+            stopAll();
+            setSonioxStatus('Idle (Re-upload required)');
+        }
+        renderTokens(state.finalTokens); 
+    });
+
+
+    $('uploadBtn').addEventListener('click', () => {
+      if (!state.isLoggedIn) { checkLogin(); return; }
+      $('audioFile').click();
+    });
+    
+    $('audioFile').addEventListener('change', async (e) => {
+      if (!state.isLoggedIn) { checkLogin(); return; }
+      const file = e.target.files[0];
+      if (!file) return;
+      clearTranscript();
+      await startMp3(file);
+      e.target.value = null; 
+    });
+
+    $('clearBtn').addEventListener('click', ()=> {
+      if (!state.isLoggedIn) { checkLogin(); return; }
+      stopAll(); 
+      clearTranscript(); 
+      clearRoute(); // Uses the new comprehensive clearRoute
+      
+      $('locationInput').value = 'N/A';
+      $('buildingInput').value = 'N/A';
+      $('roadblockInput').value = 'N/A';
+      $('zipcodeInput').value = 'N/A';
+      $('dangersInput').value = '';
+      
+      setStatus('Transcription and incident details cleared. Ready.');
+      // Repopulate table to clear distances/times
+      populateStationTable(); 
+    });
+    // END NEW TRANSCRIPTION WIRING
+
+    $('extractBtn').addEventListener('click', async ()=> {
+      if (!state.isLoggedIn) { checkLogin(); return; }
+      const t = $('transcript').innerText; 
+      if(!t || !t.trim()){ setStatus('No transcript text to extract.'); return; }
+      
+      setStatus('Extracting incident details via AI...');
+      
+      const extracted = await extractWithGeminiSDKFromEdited(t);
+      if(!extracted){ setStatus('Extraction failed.'); return; }
+      
+      $('locationInput').value = extracted.location || extracted.address || 'N/A';
+      $('buildingInput').value = extracted.building || 'N/A';
+      $('roadblockInput').value = extracted.roadblock || 'N/A';
+      $('zipcodeInput').value = extracted.zipcode || 'N/A';
+      $('dangersInput').value = Array.isArray(extracted.dangers) ? extracted.dangers.join(', ') : (extracted.dangers || '');
+      $('statusInput').value = extracted.status || 'Active';
+      
+      // 2. Perform Auto-Approval and Routing if enabled
+      if (state.isAutoApproveEnabled && extracted.location && extracted.location !== 'N/A') {
+          await performApprovalAndRouting();
+      } else {
+          setStatus('Extraction complete. Auto-Approval OFF or location missing, awaiting manual action.');
+      }
+    });
+
+    // Manual Approve Button
+    $('approveBtn').addEventListener('click', performApprovalAndRouting);
+    
+    // Mode Select (triggers route redraw/recalculation)
+    $('modeSelect').addEventListener('change', () => { 
+        // Force the whole approval process to recalculate times based on new mode
+        if (state.userCoord) performApprovalAndRouting();
+        else setStatus('Set and approve incident location first.');
+    });
+
+    // Draw Route Button
+    $('drawRouteBtn').addEventListener('click', ()=> {
+        if (!state.isLoggedIn) { checkLogin(); return; }
+        if (state.incidentAddress && state.nearestStationAddress) drawRoute();
+        else setStatus("Missing incident or nearest station to draw route.");
+    });
+    
+    // Clear Route Button
+    $('clearRouteBtn').addEventListener('click', ()=> {
+        if (!state.isLoggedIn) { checkLogin(); return; }
+        clearRoute();
+    });
+
+    // Map Type Change
+    $('mapTypeSelect').addEventListener('change', ()=> {
+        if(state.map) state.map.setMapTypeId(google.maps.MapTypeId[$('mapTypeSelect').value]);
+    });
+    
+    // Sort Table Change
+    $('sortSelect').addEventListener('change', ()=> { if(state.userCoord) { populateStationTable(); } else populateStationTable(); });
+
+  });
+</script>
+</body>
+</html>
